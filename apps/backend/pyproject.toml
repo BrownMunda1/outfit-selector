@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi[standard]",
-    "pymongo[srv]",
+    "pymongo",
     "langgraph",
     "langgraph-cli[inmem]",
     "langchain",
@@ -21,5 +21,5 @@ requires = ["uv_build"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "src"
+module-name = "app"
 module-root = ""

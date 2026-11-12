@@ -27,7 +27,7 @@ jobs:
             node-version: 24
 
       - name: Create Virtual Environment and Install Backend Dependencies
-        working-directory: src/backend
+        working-directory: apps/backend
         run: |
           python -m venv .venv
           echo "Created Virtual Environment"
@@ -36,7 +36,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Install Frontend Dependencies
-        working-directory: src/frontend
+        working-directory: apps/frontend
         run: npm ci
 
       - name: Log in to Docker Hub
@@ -52,7 +52,7 @@ jobs:
       - name: Build and push backend image
         uses: docker/build-push-action@v5
         with:
-            context: ./src/backend
+            context: ./apps/backend
             push: true
             tags: ${{ env.IMAGE_PREFIX }}-backend:latest
 
@@ -62,7 +62,7 @@ jobs:
       - name: Build and push frontend image
         uses: docker/build-push-action@v5
         with:
-            context: ./src/frontend
+            context: ./apps/frontend
             push: true
             tags: ${{ env.IMAGE_PREFIX }}-frontend:latest
 

@@ -1,5 +1,5 @@
 fastapi[standard]
-pymongo[srv]
+pymongo
 langgraph
 langgraph-cli[inmem]
 langchain
