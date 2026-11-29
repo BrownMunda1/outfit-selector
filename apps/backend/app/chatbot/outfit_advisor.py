@@ -6,11 +6,11 @@ from fastapi import HTTPException
 from langchain.messages import AIMessageChunk, HumanMessage
 from langchain_core.messages import SystemMessage
 from langgraph.graph.state import CompiledStateGraph
+from pymongo.asynchronous.collection import AsyncCollection
 
 from integration.mongo.repository import GenericRepository
 from integration.mongo.connection import AsyncMongoConnection
 from common.constants import IMAGE_COLLECTION_NAME
-from chatbot.graph import get_graph
 
 # async def init(user_info: dict) -> dict: # Starting node
 #     username = user_info.get("username")
@@ -52,9 +52,10 @@ class ChatbotOrchestrator:
     INIT_NODE = "init"
     MODEL_NODE = "chat_response"
 
-    def __init__(self, user_info: dict):
+    def __init__(self, user_info: dict, mongo_collection: AsyncCollection, graph: CompiledStateGraph):
         self.user_info = user_info
-        self.graph: CompiledStateGraph = get_graph()
+        self.graph = graph
+        self.mongo_collection = mongo_collection
 
     async def get_system_message(self) -> SystemMessage:
         image_data = await self._init()
@@ -67,11 +68,8 @@ class ChatbotOrchestrator:
 
     async def _init(self):
         username = self.user_info.get("username")
-        collection = await AsyncMongoConnection().get_collection(
-            collection_name=os.getenv(IMAGE_COLLECTION_NAME)
-        )
         all_images_data = await GenericRepository.find_by_user(
-            collection=collection, username=username
+            collection=self.mongo_collection, username=username
         )
         extracted_images_data: list[dict] = []
         for document in all_images_data:
@@ -107,7 +105,7 @@ class ChatbotOrchestrator:
 
         else:
 
-            if not chat_thread_id.endswith(f":{username}"):
+            if not chat_thread_id.endswith(f":{username}"): # TODO: Can do better here. Not a reliable thing to do
                 raise HTTPException(
                     status_code=403, detail="This thread ID doesn't belong to this user"
                 )

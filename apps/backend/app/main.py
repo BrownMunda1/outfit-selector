@@ -4,9 +4,10 @@ from contextlib import asynccontextmanager
 import uvicorn
 from dotenv import load_dotenv
 from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
+from langgraph.checkpoint.memory import InMemorySaver
 
+from chatbot.graph import ChatbotGraph
 from integration.mongo.connection import AsyncMongoConnection
 from common.constants import MONGO_URI, MONGO_DATABASE_NAME
 from endpoints import image_router
@@ -24,7 +25,19 @@ async def lifespan(app: FastAPI):
     mongodb_client = AsyncMongoConnection(uri=mongo_uri)
     database = await mongodb_client.connect(database=mongo_database)
     app.state.mongo_db = database
+
+    # Graph lifecycle
+    checkpointer = InMemorySaver()
+    graph = ChatbotGraph(checkpointer=checkpointer)
+
+    app.state.chatbot_graph = graph
+    app.state.chatbot_checkpointer = checkpointer
+
     yield
+
+    app.state.chatbot_graph = None
+    app.state.chatbot_checkpointer = None
+
     await mongodb_client.disconnect()
 
 
