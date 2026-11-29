@@ -9,6 +9,7 @@ from fastapi.sse import EventSourceResponse
 from pymongo.asynchronous.collection import AsyncCollection
 from langgraph.graph.state import CompiledStateGraph
 
+from common.constants import MONGODB_IMAGE_COLLECTION_NAME
 from integration.dependencies.chatbot_graph import get_chatbot_graph
 from utils.image_processor import ImageProcessor
 from integration.dependencies.mongo import get_collection
@@ -27,7 +28,7 @@ async def upload_image_to_db(
     user: UserDependency,
     images: list[UploadFile],
     request: Request,
-    collection: AsyncCollection = Depends(get_collection),
+    collection: AsyncCollection = Depends(get_collection(MONGODB_IMAGE_COLLECTION_NAME)),
 ):
     """
     What this does: Transform the incoming image using CLIP Processor. Give its information to LLM, response should know the type (topwear, bottomwear), color, texture if possible, what vibe does it give. Store embeddings + the metadata in qdrant database which should be initialized at app startup
@@ -38,7 +39,7 @@ async def upload_image_to_db(
 
     try:
         print(f"Processing {len(images)} for user: {user.get("username")}")
-        image_processor = ImageProcessor()
+        image_processor = ImageProcessor(mongo_collection=collection)
         await image_processor.process_images(user=user, images=images)
         print(f"Successfully Processed {len(images)} for user: {user.get("username")}")
 
@@ -63,7 +64,7 @@ chat_router = APIRouter(prefix="/chat")
 
 
 @chat_router.post("/stream")
-async def chat(user: UserDependency, stream_request: ChatStreamRequest, graph: CompiledStateGraph = Depends(get_chatbot_graph), mongo_collection: AsyncCollection = Depends(get_collection)):
+async def chat(user: UserDependency, stream_request: ChatStreamRequest, graph: CompiledStateGraph = Depends(get_chatbot_graph), mongo_collection: AsyncCollection = Depends(get_collection(MONGODB_IMAGE_COLLECTION_NAME))):
     """
     What does this do: Takes user message and passes it to LLM for response.
     """

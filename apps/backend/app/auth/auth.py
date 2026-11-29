@@ -10,8 +10,8 @@ from fastapi import Depends, HTTPException, status
 import jwt
 from jwt.exceptions import InvalidTokenError
 
-from common.constants import USER_COLLECTION_NAME, AUTH_ALGORITHM, AUTH_SECRET_KEY
-from integration.mongo.connection import AsyncMongoConnection
+from common.constants import MONGODB_USER_COLLECTION_NAME, AUTH_ALGORITHM, AUTH_SECRET_KEY
+from integration.dependencies.mongo import get_collection
 from integration.mongo.repository import UserRepository
 from models.schema import User
 from models.token import Token
@@ -22,14 +22,6 @@ password_hash = PasswordHash.recommended()
 oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl="auth/token"
 )  # It means that /auth/token is the URL which is responsible for returning a bearer token after accepting oauth2 credentials
-
-
-async def get_collection():
-    collection = await AsyncMongoConnection().get_collection(
-        collection_name=os.getenv(USER_COLLECTION_NAME)
-    )
-    return collection
-
 
 # Function-1 == create_access_token: It creates an access token based on user data (in this case, username)
 def create_access_token(data: dict, expires_delta: timedelta | None = None):
@@ -78,7 +70,7 @@ auth_router = APIRouter(prefix="/auth")
 @auth_router.post("/token", response_model=Token)
 async def login_for_access_token(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
-    db=Depends(get_collection),
+    db=Depends(get_collection(MONGODB_USER_COLLECTION_NAME)),
 ) -> Token:
     user = await authenticate_user(db, form_data.username, form_data.password)
     if not user:
@@ -101,7 +93,7 @@ async def login_for_access_token(
 
 # To create a user, hit the /auth endpoint
 @auth_router.post("/register", status_code=status.HTTP_201_CREATED)
-async def create_user(create_user_request: User, db=Depends(get_collection)):
+async def create_user(create_user_request: User, db=Depends(get_collection(MONGODB_USER_COLLECTION_NAME))):
     create_user_model = User(
         username=create_user_request.username,
         gender=create_user_request.gender,

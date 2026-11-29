@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 from PIL import Image
 from langchain.messages import HumanMessage
 from fastapi.datastructures import UploadFile
+from pymongo.asynchronous.collection import AsyncCollection
 
 from utils.llm import LLM
 from common.constants import IMAGE_COLLECTION_NAME
@@ -15,8 +16,8 @@ from integration.mongo.repository import GenericRepository
 
 class ImageProcessor:
 
-    def __init__(self):
-        pass
+    def __init__(self, mongo_collection: AsyncCollection):
+        self.mongo_collection = mongo_collection
 
     async def process_images(self, user, images: list[UploadFile]):
         images_data: list = []
@@ -27,13 +28,8 @@ class ImageProcessor:
             image_data.gender = user["gender"]
             images_data.append(image_data)
 
-        # Push to mongodb
-        collection = await AsyncMongoConnection().get_collection(
-            collection_name=os.getenv(IMAGE_COLLECTION_NAME)
-        )
-
         result = await GenericRepository.insert_many(
-            collection=collection, data=images_data
+            collection=self.mongo_collection, data=images_data
         )
 
         return result
