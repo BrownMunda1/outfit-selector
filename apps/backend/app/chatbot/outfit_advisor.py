@@ -2,15 +2,15 @@ import os
 import json
 from uuid import uuid4
 
+from bson import ObjectId
 from fastapi import HTTPException
 from langchain.messages import AIMessageChunk, HumanMessage
 from langchain_core.messages import SystemMessage
 from langgraph.graph.state import CompiledStateGraph
 from pymongo.asynchronous.collection import AsyncCollection
 
-from integration.mongo.repository import GenericRepository
-from integration.mongo.connection import AsyncMongoConnection
-from common.constants import IMAGE_COLLECTION_NAME
+from integration.mongo.repository import ConversationMetadataRepository, GenericRepository
+from models.schema.conversation_metadata import ConversationMetadata
 
 # async def init(user_info: dict) -> dict: # Starting node
 #     username = user_info.get("username")
@@ -52,10 +52,11 @@ class ChatbotOrchestrator:
     INIT_NODE = "init"
     MODEL_NODE = "chat_response"
 
-    def __init__(self, user_info: dict, mongo_collection: AsyncCollection, graph: CompiledStateGraph):
+    def __init__(self, user_info: dict, image_mongo_collection: AsyncCollection, conversation_metadata_mongo_collection: AsyncCollection, graph: CompiledStateGraph):
         self.user_info = user_info
         self.graph = graph
-        self.mongo_collection = mongo_collection
+        self.image_mongo_collection = image_mongo_collection
+        self.conversation_metadata_mongo_collection = conversation_metadata_mongo_collection
 
     async def get_system_message(self) -> SystemMessage:
         image_data = await self._init()
@@ -69,7 +70,7 @@ class ChatbotOrchestrator:
     async def _init(self):
         username = self.user_info.get("username")
         all_images_data = await GenericRepository.find_by_user(
-            collection=self.mongo_collection, username=username
+            collection=self.image_mongo_collection, username=username
         )
         extracted_images_data: list[dict] = []
         for document in all_images_data:
@@ -86,7 +87,7 @@ class ChatbotOrchestrator:
 
         if chat_thread_id is None:
 
-            new_chat_thread_id = f"{self.generate_chat_id()}:{username}"
+            new_chat_thread_id = await self.generate_chat_id()
             chat_config = {"configurable": {"thread_id": new_chat_thread_id}}
             system_message = await self.get_system_message()
 
@@ -104,8 +105,9 @@ class ChatbotOrchestrator:
             )}\n\n"
 
         else:
+            thread_id_exists: bool = await self.verify_chat_thread_id(thread_id=chat_thread_id)
 
-            if not chat_thread_id.endswith(f":{username}"): # TODO: Can do better here. Not a reliable thing to do
+            if not thread_id_exists:
                 raise HTTPException(
                     status_code=403, detail="This thread ID doesn't belong to this user"
                 )
@@ -133,5 +135,12 @@ class ChatbotOrchestrator:
                         }
                     )}\n\n"
 
-    def generate_chat_id(self) -> str:
-        return str(uuid4())
+    async def generate_chat_id(self) -> str: # TODO: Create ID and then save to mongo too. idempotent
+        thread_id = str(uuid4())
+        metadata = ConversationMetadata(userId=ObjectId(self.user_info.get("id")), conversationThreadId=thread_id)
+        result = await ConversationMetadataRepository.insert_one(collection=self.conversation_metadata_mongo_collection, data=metadata)
+        return thread_id
+
+    async def verify_chat_thread_id(self, thread_id: str) -> bool:
+        metadata = await ConversationMetadataRepository.find_by_user_id_and_thread_id(collection=self.conversation_metadata_mongo_collection, user_id=ObjectId(self.user_info.get("id")), thread_id=thread_id)
+        return metadata is not None

@@ -9,7 +9,7 @@ from fastapi.sse import EventSourceResponse
 from pymongo.asynchronous.collection import AsyncCollection
 from langgraph.graph.state import CompiledStateGraph
 
-from common.constants import MONGODB_IMAGE_COLLECTION_NAME
+from common.constants import MONGODB_CONVERSATION_METADATA_COLLECTION_NAME, MONGODB_IMAGE_COLLECTION_NAME
 from integration.dependencies.chatbot_graph import get_chatbot_graph
 from utils.image_processor import ImageProcessor
 from integration.dependencies.mongo import get_collection
@@ -64,7 +64,7 @@ chat_router = APIRouter(prefix="/chat")
 
 
 @chat_router.post("/stream")
-async def chat(user: UserDependency, stream_request: ChatStreamRequest, graph: CompiledStateGraph = Depends(get_chatbot_graph), mongo_collection: AsyncCollection = Depends(get_collection(MONGODB_IMAGE_COLLECTION_NAME))):
+async def chat(user: UserDependency, stream_request: ChatStreamRequest, graph: CompiledStateGraph = Depends(get_chatbot_graph), image_mongo_collection: AsyncCollection = Depends(get_collection(MONGODB_IMAGE_COLLECTION_NAME)), conversation_metadata_mongo_collection: AsyncCollection = Depends(get_collection(MONGODB_CONVERSATION_METADATA_COLLECTION_NAME))):
     """
     What does this do: Takes user message and passes it to LLM for response.
     """
@@ -72,7 +72,7 @@ async def chat(user: UserDependency, stream_request: ChatStreamRequest, graph: C
         raise HTTPException(status_code=401, detail="Authentication Failed")
 
     try:
-        chatbot = ChatbotOrchestrator(user_info=user, graph=graph, mongo_collection=mongo_collection)
+        chatbot = ChatbotOrchestrator(user_info=user, graph=graph, image_mongo_collection=image_mongo_collection, conversation_metadata_mongo_collection=conversation_metadata_mongo_collection)
         return EventSourceResponse(
             chatbot.invoke(
                 user_query=stream_request.message,
