@@ -1,25 +1,26 @@
+from typing import Any
+from pydantic import BaseModel
 import os
 
 from langchain_ollama import ChatOllama
 from langchain.chat_models import init_chat_model
 
-from models.schema import ImageUpload
-
 class LLM:
-    def __init__(self, chat: bool = False):
-        self.chat = chat
-        is_local = os.getenv("ENV_PROFILE")
-        if is_local.lower()=="true":
-            self.llm = ChatOllama(model="gemma3:4b")
-        else:
-            self.llm = init_chat_model("openai:gpt-4.1")
-        if not self.chat:
-            self.llm = self.llm.with_structured_output(ImageUpload)
-        pass
 
-    def invoke(self, messages: list[dict]):
+    is_local = os.getenv("ENV_PROFILE", "")
+    if is_local.lower()=="true":
+        llm = ChatOllama(model="gemma3:4b")
+    else:
+        llm = init_chat_model("openai:gpt-4.1")
+
+    @classmethod
+    def invoke(cls, prompt_value: Any, structured_output_class: type[BaseModel] | None = None):
         try:
-            response = self.llm.invoke(messages)
+            if structured_output_class is not None:
+                llm = cls.llm.with_structured_output(structured_output_class)
+            else:
+                llm = cls.llm
+            response = llm.invoke(prompt_value)
             return response
         except Exception as e:
-            raise Exception(f"Error in LLM Call: {e}")
+            raise Exception(f"Error in LLM Call") from e

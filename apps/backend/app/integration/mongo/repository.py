@@ -1,3 +1,4 @@
+from chatbot.models.retrieval_state import RetrievalFilters
 from bson import ObjectId
 from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.results import InsertOneResult, InsertManyResult
@@ -43,6 +44,27 @@ class ConversationMetadataRepository(GenericRepository):
     async def find_by_user_id_and_thread_id(cls, collection: AsyncCollection, user_id: ObjectId, thread_id: str):
         return await collection.find_one({"userId": user_id, "conversationThreadId": thread_id})
 
+class ImageUploadRepository(GenericRepository):
+    @classmethod
+    async def find_by_username_and_filters(cls, collection: AsyncCollection, username: str, filters: RetrievalFilters):
+
+        or_operations = []
+
+        if filters.get("topwear_choices"):
+            or_operations.append({"top": {"$in": filters["topwear_choices"]}})
+        if filters.get("bottomwear_choices"):
+            or_operations.append({"bottom": {"$in": filters["bottomwear_choices"]}})
+        if filters.get("accessories_choices"):
+            or_operations.append({"accessories": {"$in": filters["accessories_choices"]}})
+
+        query: dict = {
+            "username": username
+        }
+        if or_operations:
+            query.update({"$or": or_operations})
+
+        cursor = collection.find(query)
+        return await cursor.to_list()
 
 __all__ = [
     "GenericRepository",

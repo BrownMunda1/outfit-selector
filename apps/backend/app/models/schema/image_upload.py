@@ -11,17 +11,17 @@ class ImageUpload(BaseModel):
         description="The gender of the user"
     )
 
-    top: str = Field(
+    top: str | None = Field(
         description="A short 3-4 word description of the clothing above the waist line. Capture the colour and the garment type. If there is no clarity, set the value as 'None'.",
         default=None
     )
 
-    bottom: str = Field(
+    bottom: str | None = Field(
         description="A short 3-4 word description of the clothing below the waist line. Capture the colour and the garment type. If there is no clarity, set the value as 'None'.",
         default=None
     )
 
-    accessories: str = Field(
+    accessories: str | None = Field(
         description="A short 3-4 word description of the accessory(ies) worn in the photo. If there is no clarity, set the value as 'None'.",
         default=None
     )
