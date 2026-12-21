@@ -1,0 +1,28 @@
+[project]
+name = "outfit-selector"
+version = "0.0.0"
+description = "Add your description here"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi[standard]",
+    "pymongo",
+    "langgraph",
+    "langgraph-cli[inmem]",
+    "langchain",
+    "langchain-openai",
+    "langchain-ollama",
+    "Pillow",
+    "pyjwt[crypto]",
+    "pwdlib[argon2]",
+]
+
+[build-system]
+requires = ["uv_build"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "app"
+module-root = ""
+
+[tool.pyrefly]
+search-path = ["app"]

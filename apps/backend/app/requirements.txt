@@ -1,0 +1,10 @@
+fastapi[standard]
+pymongo
+langgraph
+langgraph-cli[inmem]
+langchain
+langchain-openai
+langchain-ollama
+Pillow
+pyjwt[crypto]
+pwdlib[argon2]

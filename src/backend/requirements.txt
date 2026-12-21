@@ -1,9 +1,0 @@
-fastapi[standard]
-pymongo[srv]
-langgraph
-langgraph-cli[inmem]
-langchain
-langchain-openai
-Pillow
-pyjwt[crypto]
-pwdlib[argon2]
